@@ -62,7 +62,7 @@ service cloud.firestore {
     }
     match /viewing_requests/{requestId} {
       allow create: if hasRole('consumer')
-        && request.resource.data.keys().hasOnly(['customerName', 'customerPhone', 'propertyId', 'propertyTitle', 'location', 'governorate', 'requestedDate', 'requestedTime', 'status', 'userId', 'ownerId', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['customerName', 'customerPhone', 'propertyId', 'propertyTitle', 'location', 'governorate', 'requestedDate', 'requestedTime', 'status', 'userId', 'ownerId', 'createdAt', 'isSample'])
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.customerName is string
         && request.resource.data.customerName.size() > 0
@@ -73,9 +73,15 @@ service cloud.firestore {
         && request.resource.data.requestedTime is string
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time
-        && get(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)).data.status == 'available'
-        && get(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)).data.lastConfirmedAt + duration.value(7, 'd') > request.time
-        && request.resource.data.ownerId == get(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)).data.ownerId;
+        && (
+          (request.resource.data.propertyId.matches('^sample_[a-z-]+$')
+            && request.resource.data.ownerId == null
+            && request.resource.data.isSample == true)
+          || (!('isSample' in request.resource.data)
+            && get(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)).data.status == 'available'
+            && get(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)).data.lastConfirmedAt + duration.value(7, 'd') > request.time
+            && request.resource.data.ownerId == get(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)).data.ownerId)
+        );
       allow read: if signedIn()
         && (request.auth.uid == resource.data.userId || request.auth.uid == resource.data.ownerId);
       allow update, delete: if false;
