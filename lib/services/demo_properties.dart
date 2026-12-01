@@ -119,8 +119,7 @@ class DemoProperties {
     final uid = FirebaseAuth.instance.currentUser!.uid;
     final db = FirebaseFirestore.instance;
     final photos = [
-      for (var v = 0; v < 4; v++)
-        Blob(PlaceholderPhoto.jpeg(variant: v, width: 160, height: 107)),
+      for (var v = 0; v < 4; v++) Blob(PlaceholderPhoto.jpeg(variant: v)),
     ];
     final existing = await db
         .collection('properties')
