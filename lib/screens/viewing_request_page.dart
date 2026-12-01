@@ -119,6 +119,7 @@ class _ViewingRequestPageState extends State<ViewingRequestPage> {
         'status': 'pending',
         'userId': FirebaseAuth.instance.currentUser?.uid,
         'ownerId': property.ownerId,
+        if (property.isSample) 'isSample': true,
         'createdAt': FieldValue.serverTimestamp(),
       });
 
