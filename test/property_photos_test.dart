@@ -87,7 +87,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(tester.widget<Image>(find.byType(Image)).image, isA<MemoryImage>());
+    final image = tester.widget<Image>(find.byType(Image)).image;
+    expect(image, isA<ResizeImage>());
+    expect((image as ResizeImage).imageProvider, isA<MemoryImage>());
     expect(tester.takeException(), isNull);
   });
 }
