@@ -1,4 +1,9 @@
+import 'dart:convert';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:real_estate_app/screens/property_details_page.dart';
 import 'package:real_estate_app/config/app_flags.dart';
 import 'package:real_estate_app/main.dart';
 import 'package:real_estate_app/models/property.dart';
@@ -9,7 +14,12 @@ void main() {
     final all = SampleListings.all;
     expect(all, hasLength(8));
     expect(all.every((p) => p.isSample), isTrue);
-    expect(all.every((p) => p.title.startsWith('تجريبي فقط')), isTrue);
+    expect(
+      all.any(
+        (p) => p.title.contains('تجريبي') || p.description.contains('تجريبي'),
+      ),
+      isFalse,
+    );
     expect(all.map((p) => p.id).toSet(), hasLength(8));
     expect(all.every((p) => p.id.startsWith(SampleListings.idPrefix)), isTrue);
     expect(all.map((p) => p.mode).toSet(), {
@@ -47,5 +57,29 @@ void main() {
   test('test-build flags are on', () {
     expect(kAlwaysStartSignedOut, isTrue);
     expect(kShowSampleListings, isTrue);
+  });
+  testWidgets('every sample photo is a valid decodable JPEG', (tester) async {
+    for (final p in SampleListings.all) {
+      final bytes = base64Decode(p.imageUrl.substring(23));
+      expect(bytes.length, inInclusiveRange(2000, 100000));
+      expect(bytes.sublist(0, 2), [0xFF, 0xD8]);
+      final frame = (await tester.runAsync(
+        () async => (await ui.instantiateImageCodec(bytes)).getNextFrame(),
+      ))!;
+      expect(frame.image.width, 320);
+      expect(frame.image.height, 213);
+    }
+  });
+  testWidgets('sample listing details offer a visit request button', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PropertyDetailsPage(property: SampleListings.all.first),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('طلب معاينة'), findsOneWidget);
+    expect(find.textContaining('تجريبي'), findsNothing);
   });
 }
