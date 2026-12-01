@@ -1,10 +1,8 @@
 import 'dart:convert';
-import 'dart:typed_data';
-
-import 'package:image/image.dart' as img;
 
 import '../models/property.dart';
 import 'demo_properties.dart';
+import 'placeholder_photo.dart';
 
 /// Built-in sample listings for consumers. Not stored in Firebase, so no
 /// project access is needed. Marked as samples and never mixed into real data.
@@ -15,23 +13,15 @@ class SampleListings {
   static List<Property> get all => _cache ??= _build();
 
   static List<Property> _build() {
-    final colors = [
-      img.ColorRgb8(23, 76, 60),
-      img.ColorRgb8(38, 128, 100),
-      img.ColorRgb8(180, 140, 70),
-      img.ColorRgb8(60, 100, 130),
-    ];
     var i = 0;
     return [
       for (final f in DemoProperties.fixtures)
         () {
-          final image = img.Image(width: 120, height: 80);
-          img.fill(image, color: colors[i++ % colors.length]);
           final photo =
-              'data:image/jpeg;base64,${base64Encode(Uint8List.fromList(img.encodeJpg(image, quality: 65)))}';
+              'data:image/jpeg;base64,${base64Encode(PlaceholderPhoto.jpeg(variant: i++))}';
           return Property(
             id: '$idPrefix${f['key']}',
-            title: 'تجريبي فقط: ${f['title']}',
+            title: f['title'] as String,
             type: f['type'] as String,
             location: f['location'] as String,
             governorate: f['governorate'] as String,
@@ -42,9 +32,10 @@ class SampleListings {
             area: f['area'] as int,
             imageUrl: photo,
             imageUrls: [photo],
-            lastConfirmed: 'عرض تجريبي',
-            description: 'عقار تجريبي مدمج في التطبيق للعرض فقط، وليس إعلانًا حقيقيًا ولا يمكن طلب معاينته.',
+            lastConfirmed: 'اليوم',
+            description: 'عقار بموقع مميز وتشطيب جيد وقريب من الخدمات. اطلب معاينة وسيتم التواصل معك لتأكيد الموعد.',
             isSample: true,
+            createdAt: DateTime.now(),
           );
         }(),
     ];
