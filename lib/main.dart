@@ -86,7 +86,6 @@ class _HomePageState extends State<HomePage> {
   ListingMode selectedMode = ListingMode.rent;
   String selectedGovernorate = 'الكل';
   String searchText = '';
-  bool showSamples = kShowSampleListings;
 
   final Set<String> favoriteIds = {};
   late final Stream<List<Property>> _propertiesStream =
@@ -245,7 +244,7 @@ class _HomePageState extends State<HomePage> {
             }
             final visibleProperties = filterProperties([
               ...(snapshot.data ?? const <Property>[]),
-              if (showSamples) ...SampleListings.all,
+              if (kShowSampleListings) ...SampleListings.all,
             ]);
 
             return CustomScrollView(
@@ -274,22 +273,6 @@ class _HomePageState extends State<HomePage> {
                     child: _buildModeSelector(),
                   ),
                 ),
-                if (kShowSampleListings)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-                      child: SwitchListTile(
-                        value: showSamples,
-                        onChanged: (v) => setState(() => showSamples = v),
-                        title: const Text('عرض العقارات التجريبية'),
-                        subtitle: const Text(
-                          'عقارات مدمجة في التطبيق للتجربة فقط، تظهر بعبارة "تجريبي فقط"',
-                        ),
-                        contentPadding: EdgeInsets.zero,
-                        activeColor: const Color(0xFF174C3C),
-                      ),
-                    ),
-                  ),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
