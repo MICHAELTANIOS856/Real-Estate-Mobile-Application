@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import '../models/property.dart';
 import 'demo_properties.dart';
 import 'placeholder_photo.dart';
@@ -17,8 +15,7 @@ class SampleListings {
     return [
       for (final f in DemoProperties.fixtures)
         () {
-          final photo =
-              'data:image/jpeg;base64,${base64Encode(PlaceholderPhoto.jpeg(variant: i++))}';
+          final photo = PlaceholderPhoto.dataUri(i++);
           return Property(
             id: '$idPrefix${f['key']}',
             title: f['title'] as String,
