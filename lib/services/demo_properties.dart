@@ -1,10 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:image/image.dart' as img;
 
 import '../models/account_role.dart';
 import 'account_service.dart';
+import 'placeholder_photo.dart';
 
 /// Manual debug-only fixtures. Never runs at startup or in release builds.
 class DemoProperties {
@@ -118,9 +118,10 @@ class DemoProperties {
     await AccountService.requireRole(AccountRole.owner);
     final uid = FirebaseAuth.instance.currentUser!.uid;
     final db = FirebaseFirestore.instance;
-    final image = img.Image(width: 120, height: 80);
-    img.fill(image, color: img.ColorRgb8(23, 76, 60));
-    final photo = Blob(Uint8List.fromList(img.encodeJpg(image, quality: 65)));
+    final photos = [
+      for (var v = 0; v < 4; v++)
+        Blob(PlaceholderPhoto.jpeg(variant: v, width: 160, height: 107)),
+    ];
     final existing = await db
         .collection('properties')
         .where('ownerId', isEqualTo: uid)
@@ -141,9 +142,9 @@ class DemoProperties {
       await db.collection('properties').doc(id).set({
         for (final entry in fixture.entries)
           if (entry.key != 'key') entry.key: entry.value,
-        'title': 'تجريبي فقط: ${fixture['title']}',
-        'description': 'بيانات وهمية للاختبار فقط، ليست إعلانًا حقيقيًا ولا يوجد عقار أو موعد معاينة فعلي.',
-        'photoBytes': [photo],
+        'title': fixture['title'],
+        'description': 'عقار بموقع مميز وتشطيب جيد وقريب من الخدمات.',
+        'photoBytes': [photos[fixtures.indexOf(fixture) % 4]],
         'ownerId': uid,
         'status': 'available',
         'createdAt': FieldValue.serverTimestamp(),
