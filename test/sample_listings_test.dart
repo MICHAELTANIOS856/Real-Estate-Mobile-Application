@@ -7,9 +7,11 @@ import 'package:real_estate_app/screens/property_details_page.dart';
 import 'package:real_estate_app/config/app_flags.dart';
 import 'package:real_estate_app/main.dart';
 import 'package:real_estate_app/models/property.dart';
+import 'package:real_estate_app/services/placeholder_photo.dart';
 import 'package:real_estate_app/services/sample_listings.dart';
 
 void main() {
+  perfTests();
   test('samples are marked, distinct, varied and not Firestore ids', () {
     final all = SampleListings.all;
     expect(all, hasLength(8));
@@ -81,5 +83,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('طلب معاينة'), findsOneWidget);
     expect(find.textContaining('تجريبي'), findsNothing);
+  });
+}
+
+void perfTests() {
+  test('building all samples is cheap (no runtime image encoding)', () {
+    final sw = Stopwatch()..start();
+    final all = SampleListings.all;
+    expect(all, hasLength(8));
+    expect(sw.elapsedMilliseconds, lessThan(100));
+    // Second access is cached and returns the very same list.
+    expect(identical(all, SampleListings.all), isTrue);
+  });
+  test('placeholder photos are precomputed valid JPEG bytes', () {
+    for (var v = 0; v < PlaceholderPhoto.variants; v++) {
+      final b = PlaceholderPhoto.jpeg(variant: v);
+      expect(b.sublist(0, 2), [0xFF, 0xD8]);
+      expect(identical(b, PlaceholderPhoto.jpeg(variant: v)), isTrue);
+    }
   });
 }
