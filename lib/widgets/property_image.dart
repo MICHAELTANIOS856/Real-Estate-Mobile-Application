@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -18,12 +19,21 @@ class PropertyImage extends StatelessWidget {
   final double? height;
   final ImageErrorWidgetBuilder? errorBuilder;
 
+  static final Map<String, Uint8List> _cache = {};
+  static Uint8List _decode(String source) {
+    // Decode each data URI once, not on every rebuild of the feed.
+    if (_cache.length > 64) _cache.clear();
+    return _cache.putIfAbsent(source, () => base64Decode(source.substring(23)));
+  }
+
   @override
   Widget build(BuildContext context) {
     if (source.startsWith('data:image/jpeg;base64,')) {
       try {
         return Image.memory(
-          base64Decode(source.substring(23)),
+          _decode(source),
+          cacheWidth: 600,
+          gaplessPlayback: true,
           fit: fit,
           width: width,
           height: height,
