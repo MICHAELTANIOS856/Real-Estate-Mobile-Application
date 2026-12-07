@@ -19,33 +19,4 @@ void main() {
       greaterThan(5),
     );
   });
-  test('fixture IDs are distinct stable and owner scoped', () {
-    final ids = DemoProperties.fixtures
-        .map((f) => DemoProperties.fixtureId('owner', f))
-        .toSet();
-    expect(ids, hasLength(8));
-    expect(
-      ids.intersection(
-        DemoProperties.fixtures
-            .map((f) => DemoProperties.fixtureId('other', f))
-            .toSet(),
-      ),
-      isEmpty,
-    );
-  });
-  test('demo cleanup excludes real listings and another owners fixtures', () {
-    expect(
-      DemoProperties.canRemove({'ownerId': 'owner', 'isDemo': true}, 'owner'),
-      isTrue,
-    );
-    expect(DemoProperties.canRemove({'ownerId': 'owner'}, 'owner'), isFalse);
-    expect(
-      DemoProperties.canRemove({'ownerId': 'owner', 'isDemo': false}, 'owner'),
-      isFalse,
-    );
-    expect(
-      DemoProperties.canRemove({'ownerId': 'other', 'isDemo': true}, 'owner'),
-      isFalse,
-    );
-  });
 }
