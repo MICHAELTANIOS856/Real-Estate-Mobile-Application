@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/viewing_request.dart';
-import '../services/owner_contacts.dart';
 import '../services/viewing_requests_service.dart';
 
 /// App bar action with the number of requests the owner has not opened yet.
@@ -124,12 +123,23 @@ class _OwnerViewingRequestsPageState extends State<OwnerViewingRequestsPage> {
   @override
   void initState() {
     super.initState();
-    OwnerContacts.syncOwnContact();
+    if (widget.stream == null && Firebase.apps.isNotEmpty) {
+      _stampOwnerContact();
+    }
     _requests =
         widget.stream ??
         (Firebase.apps.isEmpty
             ? null
             : ViewingRequestsService.watchOwnerRequests(widget.ownerId));
+  }
+
+  /// Stores the owner's name and phone on his requests that lack them.
+  Future<void> _stampOwnerContact() async {
+    try {
+      await ViewingRequestsService.stampOwnerContact(widget.ownerId);
+    } catch (_) {
+      // The requests still load; the next visit tries again.
+    }
   }
 
   /// Marks freshly arrived requests as seen, once per request.
@@ -367,6 +377,21 @@ class _RequestCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           _InfoRow(icon: Icons.home_work_outlined, text: request.propertyTitle),
+          if (request.ownerName.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _InfoRow(
+              icon: Icons.person_pin_outlined,
+              text: 'صاحب العقار: ${request.ownerName}',
+            ),
+          ],
+          if (request.ownerPhone.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _InfoRow(
+              icon: Icons.call_outlined,
+              text: request.ownerPhone,
+              textDirection: TextDirection.ltr,
+            ),
+          ],
           const SizedBox(height: 8),
           _InfoRow(
             icon: Icons.calendar_month_outlined,
