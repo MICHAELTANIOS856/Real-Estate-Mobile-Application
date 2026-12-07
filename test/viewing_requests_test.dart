@@ -184,7 +184,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('owner requests screen shows the stored owner contact', (
+  testWidgets('owner requests screen hides the stored owner contact', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -204,8 +204,33 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('صاحب العقار: أحمد صاحب العقار'), findsOneWidget);
-    expect(find.text('01234567890'), findsOneWidget);
+    expect(find.textContaining('صاحب العقار'), findsNothing);
+    expect(find.text('01234567890'), findsNothing);
+    expect(find.text('محمد أحمد'), findsOneWidget);
+    expect(find.text('01012345678'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('owner app start stamps his name and phone on his requests', (
+    tester,
+  ) async {
+    final stamped = <String>[];
+    await tester.pumpWidget(
+      host(
+        OwnerHomePage(
+          ownerId: 'owner',
+          stream: Stream.value([listing()]),
+          onSignOut: () {},
+          onAdd: () {},
+          stampContact: (ownerId) async {
+            stamped.add(ownerId);
+            return 1;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(stamped, ['owner']);
     expect(tester.takeException(), isNull);
   });
 
