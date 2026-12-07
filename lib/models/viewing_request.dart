@@ -15,6 +15,8 @@ class ViewingRequest {
     this.requestedDate,
     this.userId,
     this.ownerId,
+    this.ownerName = '',
+    this.ownerPhone = '',
     this.isSample = false,
     this.createdAt,
     this.seenAt,
@@ -32,6 +34,13 @@ class ViewingRequest {
   final String status;
   final String? userId;
   final String? ownerId;
+
+  /// The listing owner's name and phone, stored on the request by the owner's
+  /// own app. Only the owner can read this document, so a consumer never sees
+  /// an owner's contact details.
+  final String ownerName;
+  final String ownerPhone;
+
   final bool isSample;
   final DateTime? createdAt;
 
@@ -72,6 +81,8 @@ class ViewingRequest {
       status: data['status'] as String? ?? '',
       userId: data['userId'] as String?,
       ownerId: data['ownerId'] as String?,
+      ownerName: (data['ownerName'] as String?)?.trim() ?? '',
+      ownerPhone: (data['ownerPhone'] as String?)?.trim() ?? '',
       isSample: data['isSample'] == true,
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
       seenAt: (data['seenAt'] as Timestamp?)?.toDate(),
