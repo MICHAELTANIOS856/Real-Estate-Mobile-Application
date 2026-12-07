@@ -3,6 +3,8 @@ import '../widgets/property_image.dart';
 import 'package:flutter/material.dart';
 
 import '../models/property.dart';
+import '../services/owner_contacts.dart';
+import '../widgets/owner_contact_card.dart';
 import 'viewing_request_page.dart';
 
 class PropertyDetailsPage extends StatefulWidget {
@@ -10,10 +12,14 @@ class PropertyDetailsPage extends StatefulWidget {
     super.key,
     required this.property,
     this.allowViewingRequest = true,
+    this.contactFetch,
   });
 
   final Property property;
   final bool allowViewingRequest;
+
+  /// Injected in tests; defaults to the real owner contact lookup.
+  final Future<OwnerContact?> Function(String ownerId)? contactFetch;
 
   @override
   State<PropertyDetailsPage> createState() => _PropertyDetailsPageState();
@@ -196,6 +202,11 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
                         ),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  OwnerContactCard(
+                    ownerId: property.ownerId,
+                    fetch: widget.contactFetch,
                   ),
                   const SizedBox(height: 20),
                   const Text(
