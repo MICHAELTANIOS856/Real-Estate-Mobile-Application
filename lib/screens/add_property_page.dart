@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../models/property.dart';
 import '../services/properties_service.dart';
 import '../services/property_photos.dart';
+import '../widgets/upload_progress.dart';
 
 /// Owner form for publishing a new property listing.
 class AddPropertyPage extends StatefulWidget {
@@ -72,7 +73,8 @@ class _AddPropertyPageState extends State<AddPropertyPage> {
   String selectedType = AddPropertyPage.propertyTypes.first;
   String selectedGovernorate = AddPropertyPage.governorates.first;
   bool isSubmitting = false;
-  String? uploadProgress;
+  String uploadStage = '';
+  double uploadFraction = 0;
 
   @override
   void dispose() {
@@ -88,10 +90,12 @@ class _AddPropertyPageState extends State<AddPropertyPage> {
 
   Future<void> pickImages() async {
     try {
+      // The platform resizes and re-encodes before we ever read the bytes, so
+      // the slow Dart step only sees a small image.
       final picked = await _picker.pickMultiImage(
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 70,
+        maxWidth: 1280,
+        maxHeight: 1280,
+        imageQuality: 75,
       );
       if (!mounted || picked.isEmpty) return;
       if (_images.length + picked.length > PropertyPhotos.maxCount) {
@@ -157,28 +161,58 @@ class _AddPropertyPageState extends State<AddPropertyPage> {
 
     setState(() {
       isSubmitting = true;
-      uploadProgress = 'جاري رفع الصور...';
+      uploadStage = 'جاري تجهيز الصور...';
+      uploadFraction = 0;
     });
 
     try {
-      final photos = <Uint8List>[];
+      // Only the photos that are not prepared yet cost time on a retry.
+      final missing = <int>[];
+      final inputs = <Uint8List>[];
       for (var i = 0; i < _images.length; i++) {
-        if (mounted) {
-          setState(() {
-            uploadProgress = 'جاري تصغير الصور... ${i + 1}/${_images.length}';
-          });
-        }
         final file = _images[i];
-        final photo =
-            _compressedPhotos[file.path] ??
-            await PropertyPhotos.compress(await file.readAsBytes());
-        _compressedPhotos[file.path] = photo;
-        photos.add(photo);
+        if (_compressedPhotos.containsKey(file.path)) continue;
+        missing.add(i);
+        inputs.add(await file.readAsBytes());
       }
+
+      if (inputs.isNotEmpty) {
+        final batch = await PropertyPhotos.prepareAll(
+          inputs,
+          onProgress: (done, total) {
+            if (!mounted) return;
+            setState(() {
+              uploadStage = 'جاري تجهيز الصور $done/$total';
+              uploadFraction = total == 0 ? 0 : 0.8 * done / total;
+            });
+          },
+        );
+        for (final result in batch.results) {
+          final bytes = result.bytes;
+          if (bytes == null) continue;
+          _compressedPhotos[_images[missing[result.index]].path] = bytes;
+        }
+        if (batch.photos.isEmpty) {
+          throw FormatException(
+            batch.firstError ?? 'تعذر تجهيز الصور، جرّب صورًا أخرى',
+          );
+        }
+      }
+
+      final photos = <Uint8List>[
+        for (final file in _images)
+          if (_compressedPhotos[file.path] != null)
+            _compressedPhotos[file.path]!,
+      ];
+      if (photos.isEmpty) {
+        throw const FormatException('تعذر تجهيز الصور، جرّب صورًا أخرى');
+      }
+      final skipped = _images.length - photos.length;
 
       if (mounted) {
         setState(() {
-          uploadProgress = 'جاري حفظ العقار...';
+          uploadStage = 'جاري حفظ العقار...';
+          uploadFraction = 0.9;
         });
       }
 
@@ -197,6 +231,19 @@ class _AddPropertyPageState extends State<AddPropertyPage> {
         ownerId: owner.uid,
       );
 
+      if (!mounted) return;
+      setState(() {
+        uploadFraction = 1;
+      });
+      if (skipped > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'تم نشر العقار، وتم استبعاد $skipped صورة لأنها غير مدعومة',
+            ),
+          ),
+        );
+      }
       if (!mounted) return;
       Navigator.pop(context, true);
     } on FirebaseException catch (error) {
@@ -221,7 +268,8 @@ class _AddPropertyPageState extends State<AddPropertyPage> {
       if (mounted) {
         setState(() {
           isSubmitting = false;
-          uploadProgress = null;
+          uploadStage = '';
+          uploadFraction = 0;
         });
       }
     }
@@ -249,7 +297,7 @@ class _AddPropertyPageState extends State<AddPropertyPage> {
                 _buildImagePicker(),
                 const SizedBox(height: 8),
                 const Text(
-                  'حتى 4 صور مصغّرة، 120 كيلوبايت للصورة بعد الضغط. تُحفظ في Firestore للديمو.',
+                  'حتى 4 صور. بتتصغر تلقائيًا لحوالي 80 كيلوبايت للصورة عشان ترفع بسرعة، وتُحفظ في Firestore للديمو.',
                   style: TextStyle(fontSize: 12, color: Colors.black54),
                 ),
                 const SizedBox(height: 24),
@@ -404,6 +452,13 @@ class _AddPropertyPageState extends State<AddPropertyPage> {
                   ),
                 ),
                 const SizedBox(height: 28),
+                if (isSubmitting) ...[
+                  UploadProgressCard(
+                    label: uploadStage,
+                    fraction: uploadFraction,
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 SizedBox(
                   height: 54,
                   child: ElevatedButton(
@@ -429,7 +484,7 @@ class _AddPropertyPageState extends State<AddPropertyPage> {
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              Text(uploadProgress ?? 'جاري النشر...'),
+                              const Text('جاري النشر...'),
                             ],
                           )
                         : const Text(
