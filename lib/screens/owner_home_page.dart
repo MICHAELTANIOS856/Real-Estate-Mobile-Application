@@ -18,6 +18,7 @@ class OwnerHomePage extends StatefulWidget {
     this.onSignOut,
     this.onAdd,
     this.requestsStream,
+    this.stampContact,
   });
   final String ownerId;
   final Stream<List<Property>>? stream;
@@ -25,6 +26,9 @@ class OwnerHomePage extends StatefulWidget {
 
   /// Unseen viewing-request count; injected in tests.
   final Stream<int>? requestsStream;
+
+  /// Writes the owner's name and phone onto his requests; injected in tests.
+  final Future<int> Function(String ownerId)? stampContact;
 
   @override
   State<OwnerHomePage> createState() => _OwnerHomePageState();
@@ -36,11 +40,30 @@ class _OwnerHomePageState extends State<OwnerHomePage> {
   @override
   void initState() {
     super.initState();
+    final stamp =
+        widget.stampContact ??
+        (Firebase.apps.isEmpty
+            ? null
+            : ViewingRequestsService.stampOwnerContact);
+    if (stamp != null) {
+      _stampOwnerContact(stamp);
+    }
     requests =
         widget.requestsStream ??
         (Firebase.apps.isEmpty
             ? null
             : ViewingRequestsService.watchUnseenCount(widget.ownerId));
+  }
+
+  /// Records who each request belongs to, silently, when the owner's app starts.
+  Future<void> _stampOwnerContact(
+    Future<int> Function(String ownerId) stamp,
+  ) async {
+    try {
+      await stamp(widget.ownerId);
+    } catch (_) {
+      // Nothing to show; the next app start tries again.
+    }
   }
 
   void openRequests() {
