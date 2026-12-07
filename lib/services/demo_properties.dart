@@ -1,12 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
-
-import '../models/account_role.dart';
-import 'account_service.dart';
-import 'placeholder_photo.dart';
-
-/// Manual debug-only fixtures. Never runs at startup or in release builds.
+/// Fixture data behind the built-in sample listings.
+///
+/// These never touch Firestore: SampleListings builds its cards from them, so
+/// nothing is seeded into the database.
 class DemoProperties {
   static const fixtures = <Map<String, Object>>[
     {
@@ -106,65 +101,4 @@ class DemoProperties {
       'area': 120,
     },
   ];
-
-  static String fixtureId(String uid, Map<String, Object> fixture) =>
-      'demo_${uid}_${fixture['key']}';
-
-  static bool canRemove(Map<String, dynamic> data, String uid) =>
-      data['ownerId'] == uid && data['isDemo'] == true;
-
-  static Future<void> create() async {
-    if (!kDebugMode) throw StateError('Debug builds only');
-    await AccountService.requireRole(AccountRole.owner);
-    final uid = FirebaseAuth.instance.currentUser!.uid;
-    final db = FirebaseFirestore.instance;
-    final photos = [
-      for (var v = 0; v < 4; v++) Blob(PlaceholderPhoto.jpeg(variant: v)),
-    ];
-    final existing = await db
-        .collection('properties')
-        .where('ownerId', isEqualTo: uid)
-        .get();
-    final byId = {for (final doc in existing.docs) doc.id: doc};
-    for (final fixture in fixtures) {
-      final id = fixtureId(uid, fixture);
-      final previous = byId[id];
-      if (previous != null) {
-        // Keep repeated taps idempotent. Only our own marked fixture can renew.
-        if (canRemove(previous.data(), uid)) {
-          await previous.reference.update({
-            'lastConfirmedAt': FieldValue.serverTimestamp(),
-          });
-        }
-        continue;
-      }
-      await db.collection('properties').doc(id).set({
-        for (final entry in fixture.entries)
-          if (entry.key != 'key') entry.key: entry.value,
-        'title': fixture['title'],
-        'description': 'عقار بموقع مميز وتشطيب جيد وقريب من الخدمات.',
-        'photoBytes': [photos[fixtures.indexOf(fixture) % 4]],
-        'ownerId': uid,
-        'status': 'available',
-        'createdAt': FieldValue.serverTimestamp(),
-        'lastConfirmedAt': FieldValue.serverTimestamp(),
-        'isDemo': true,
-      });
-    }
-  }
-
-  static Future<void> remove() async {
-    if (!kDebugMode) throw StateError('Debug builds only');
-    await AccountService.requireRole(AccountRole.owner);
-    final uid = FirebaseAuth.instance.currentUser!.uid;
-    final db = FirebaseFirestore.instance;
-    // Query by owner only, so no composite index is needed.
-    final docs = await db
-        .collection('properties')
-        .where('ownerId', isEqualTo: uid)
-        .get();
-    for (final doc in docs.docs.where((doc) => canRemove(doc.data(), uid))) {
-      await doc.reference.delete();
-    }
-  }
 }
