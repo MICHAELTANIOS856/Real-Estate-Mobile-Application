@@ -84,7 +84,28 @@ service cloud.firestore {
         );
       allow read: if signedIn()
         && (request.auth.uid == resource.data.userId || request.auth.uid == resource.data.ownerId);
-      allow update, delete: if false;
+      // The owner can only mark a request as seen; nothing else may change.
+      allow update: if signedIn()
+        && request.auth.uid == resource.data.ownerId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenAt'])
+        && request.resource.data.seenAt is timestamp;
+      allow delete: if false;
+    }
+    // Owners publish the name and phone tenants should call. The profile in
+    // users stays private; this holds only those two fields, one lookup at a
+    // time for signed-in users, and no listing of all contacts.
+    match /owner_contacts/{uid} {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && get(/databases/$(database)/documents/users/$(uid)).data.role == 'owner'
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.phone is string
+        && request.resource.data.phone.matches('^01[0125][0-9]{8}$')
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
     }
   }
 }
