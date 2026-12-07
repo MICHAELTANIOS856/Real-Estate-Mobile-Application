@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:real_estate_app/screens/owner_home_page.dart';
+import 'package:real_estate_app/widgets/app_header.dart';
 import 'package:real_estate_app/widgets/property_card.dart';
 
 import 'renewal_test.dart' show listing;
@@ -41,6 +42,38 @@ void main() {
     expect(find.byType(ListTile), findsNothing);
     expect(find.byType(AppBar), findsNothing);
     expect(find.text('عقاراتي'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('owner header is the shared one and signs out from the profile', (
+    tester,
+  ) async {
+    var signedOut = false;
+    await tester.pumpWidget(
+      host(
+        OwnerHomePage(
+          ownerId: 'owner',
+          stream: Stream.value([listing()]),
+          requestsStream: Stream.value(0),
+          onSignOut: () => signedOut = true,
+          onAdd: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Same header row the consumer home draws.
+    expect(find.byType(AppHeader), findsOneWidget);
+    // Profile icon, not the old window-like sign-out element.
+    expect(find.byIcon(Icons.account_circle_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.logout_rounded), findsNothing);
+    expect(find.byIcon(Icons.logout), findsNothing);
+    await tester.tap(find.byIcon(Icons.account_circle_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('تسجيل الخروج'), findsOneWidget);
+    await tester.tap(find.text('تسجيل الخروج'));
+    await tester.pumpAndSettle();
+    expect(signedOut, isTrue);
+    expect(find.text('تسجيل الخروج'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
