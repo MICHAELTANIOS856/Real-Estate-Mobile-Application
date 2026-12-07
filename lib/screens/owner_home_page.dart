@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/property.dart';
+import '../widgets/account_sheet.dart';
 import '../widgets/app_header.dart';
 import '../services/demo_properties.dart';
 import '../services/viewing_requests_service.dart';
@@ -73,6 +74,25 @@ class _OwnerHomePageState extends State<OwnerHomePage> {
       MaterialPageRoute(
         builder: (_) => OwnerViewingRequestsPage(ownerId: widget.ownerId),
       ),
+    );
+  }
+
+  /// The same account sheet the consumer side opens from its profile icon.
+  Future<void> openAccount() async {
+    final user = Firebase.apps.isEmpty
+        ? null
+        : FirebaseAuth.instance.currentUser;
+    await showAccountSheet(
+      context,
+      name: user?.displayName?.isNotEmpty == true
+          ? user!.displayName!
+          : 'حسابي',
+      email: user?.email ?? '',
+      onSignOut: widget.onSignOut != null
+          ? () async => widget.onSignOut!()
+          : () async {
+              await FirebaseAuth.instance.signOut();
+            },
     );
   }
 
@@ -152,7 +172,7 @@ class _OwnerHomePageState extends State<OwnerHomePage> {
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                   child: AppHeader(
                     title: 'عقاراتي',
-                    subtitle: 'عقاراتك المنشورة والطلبات عليها',
+                    subtitle: 'عقاراتك وطلبات المعاينة',
                     actions: [
                       OwnerRequestsButton(
                         count: newCount,
@@ -174,17 +194,13 @@ class _OwnerHomePageState extends State<OwnerHomePage> {
                           ],
                         ),
                       IconButton(
-                        tooltip: 'تسجيل الخروج',
+                        tooltip: 'حسابي',
+                        onPressed: openAccount,
                         icon: const Icon(
-                          Icons.logout_rounded,
+                          Icons.account_circle_rounded,
                           color: Color(0xFF174C3C),
-                          size: 24,
+                          size: 27,
                         ),
-                        onPressed:
-                            widget.onSignOut ??
-                            () async {
-                              await FirebaseAuth.instance.signOut();
-                            },
                       ),
                     ],
                   ),
