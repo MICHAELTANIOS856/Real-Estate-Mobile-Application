@@ -1,123 +1,176 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
-
-import '../services/demo_properties.dart';
+import 'package:flutter/material.dart';
 
 import '../models/property.dart';
-import 'my_properties_page.dart';
+import '../services/demo_properties.dart';
+import '../services/viewing_requests_service.dart';
 import 'add_property_page.dart';
+import 'my_properties_page.dart';
+import 'owner_viewing_requests_page.dart';
 
-class OwnerHomePage extends StatelessWidget {
+class OwnerHomePage extends StatefulWidget {
   const OwnerHomePage({
     super.key,
     required this.ownerId,
     this.stream,
     this.onSignOut,
     this.onAdd,
+    this.requestsStream,
   });
   final String ownerId;
   final Stream<List<Property>>? stream;
   final VoidCallback? onSignOut, onAdd;
+
+  /// Unseen viewing-request count; injected in tests.
+  final Stream<int>? requestsStream;
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('عقاراتي'),
-      actions: [
-        if (kDebugMode)
-          PopupMenuButton<String>(
-            tooltip: 'بيانات تجريبية',
-            onSelected: (action) async {
-              final confirmed = await showDialog<bool>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: Text(
-                    action == 'create'
-                        ? 'إضافة أو تجديد 8 عقارات وهمية؟'
-                        : 'حذف عقاراتك التجريبية؟',
-                  ),
-                  content: const Text(
-                    'للاختبار فقط. لا يتم تغيير العقارات الحقيقية. طلبات المعاينة التجريبية تبقى كسجل اختبار.',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context, false),
-                      child: const Text('إلغاء'),
+  State<OwnerHomePage> createState() => _OwnerHomePageState();
+}
+
+class _OwnerHomePageState extends State<OwnerHomePage> {
+  Stream<int>? requests;
+
+  @override
+  void initState() {
+    super.initState();
+    requests =
+        widget.requestsStream ??
+        (Firebase.apps.isEmpty
+            ? null
+            : ViewingRequestsService.watchUnseenCount(widget.ownerId));
+  }
+
+  void openRequests() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OwnerViewingRequestsPage(ownerId: widget.ownerId),
+      ),
+    );
+  }
+
+  Future<void> openAddProperty() async {
+    final added = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const AddPropertyPage()),
+    );
+    if (added == true && mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('تم نشر عقارك بنجاح')));
+    }
+  }
+
+  Future<void> showDebugMenu(String action) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          action == 'create'
+              ? 'إضافة أو تجديد 8 عقارات وهمية؟'
+              : 'حذف عقاراتك التجريبية؟',
+        ),
+        content: const Text(
+          'للاختبار فقط. لا يتم تغيير العقارات الحقيقية. طلبات المعاينة التجريبية تبقى كسجل اختبار.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('تأكيد'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      if (action == 'create') {
+        await DemoProperties.create();
+      } else {
+        await DemoProperties.remove();
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم تحديث العقارات التجريبية فقط')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'تعذر تحديث التجربة. تأكد من قواعد Firestore والاتصال',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<int>(
+      stream: requests,
+      initialData: 0,
+      builder: (context, snapshot) {
+        final newCount = snapshot.data ?? 0;
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('عقاراتي'),
+            actions: [
+              OwnerRequestsButton(count: newCount, onPressed: openRequests),
+              if (kDebugMode)
+                PopupMenuButton<String>(
+                  tooltip: 'بيانات تجريبية',
+                  onSelected: showDebugMenu,
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'create',
+                      child: Text('إضافة عقارات تجريبية'),
                     ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(context, true),
-                      child: const Text('تأكيد'),
+                    PopupMenuItem(
+                      value: 'remove',
+                      child: Text('حذف عقاراتي التجريبية'),
                     ),
                   ],
                 ),
-              );
-              if (confirmed != true) return;
-              try {
-                if (action == 'create') {
-                  await DemoProperties.create();
-                } else {
-                  await DemoProperties.remove();
-                }
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('تم تحديث العقارات التجريبية فقط'),
-                    ),
-                  );
-                }
-              } catch (_) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'تعذر تحديث التجربة. تأكد من قواعد Firestore والاتصال',
-                      ),
-                    ),
-                  );
-                }
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: 'create',
-                child: Text('إضافة عقارات تجريبية'),
-              ),
-              PopupMenuItem(
-                value: 'remove',
-                child: Text('حذف عقاراتي التجريبية'),
+              IconButton(
+                tooltip: 'تسجيل الخروج',
+                icon: const Icon(Icons.logout),
+                onPressed:
+                    widget.onSignOut ??
+                    () async {
+                      await FirebaseAuth.instance.signOut();
+                    },
               ),
             ],
           ),
-        IconButton(
-          tooltip: 'تسجيل الخروج',
-          icon: const Icon(Icons.logout),
-          onPressed:
-              onSignOut ??
-              () async {
-                await FirebaseAuth.instance.signOut();
-              },
-        ),
-      ],
-    ),
-    body: OwnerPropertiesList(ownerId: ownerId, stream: stream),
-    floatingActionButton: FloatingActionButton.extended(
-      backgroundColor: const Color(0xFF174C3C),
-      foregroundColor: Colors.white,
-      icon: const Icon(Icons.add_home_work_outlined),
-      label: const Text('أضف عقارك'),
-      onPressed:
-          onAdd ??
-          () async {
-            final added = await Navigator.push<bool>(
-              context,
-              MaterialPageRoute(builder: (_) => const AddPropertyPage()),
-            );
-            if (added == true && context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('تم نشر عقارك بنجاح')),
-              );
-            }
-          },
-    ),
-  );
+          body: Column(
+            children: [
+              if (newCount > 0)
+                OwnerRequestsBanner(count: newCount, onTap: openRequests),
+              Expanded(
+                child: OwnerPropertiesList(
+                  ownerId: widget.ownerId,
+                  stream: widget.stream,
+                ),
+              ),
+            ],
+          ),
+          floatingActionButton: FloatingActionButton.extended(
+            backgroundColor: const Color(0xFF174C3C),
+            foregroundColor: Colors.white,
+            icon: const Icon(Icons.add_home_work_outlined),
+            label: const Text('أضف عقارك'),
+            onPressed: widget.onAdd ?? openAddProperty,
+          ),
+        );
+      },
+    );
+  }
 }
