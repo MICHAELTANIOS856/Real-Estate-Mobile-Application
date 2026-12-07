@@ -47,7 +47,7 @@ const fs = require('fs');
   await assertFails(setDoc(doc(consumer,'viewing_requests/sample-owner-id'),{...sample('consumer'),ownerId:'owner'}));
   await assertFails(setDoc(doc(consumer,'viewing_requests/sample-bad-id'),{...sample('consumer'),propertyId:'valid'}));
   await assertFails(setDoc(doc(consumer,'viewing_requests/real-marked'),{...viewing('consumer'),isSample:true}));
-  await assertSucceeds(getDoc(doc(consumer,'viewing_requests/sample-ok')));
+  await assertFails(getDoc(doc(consumer,'viewing_requests/sample-ok')));
   await assertFails(getDoc(doc(other,'viewing_requests/sample-ok')));
   // Owner sees the requests on their own listings; nobody else does.
   const ownerRequests = () => getDocs(query(collection(owner,'viewing_requests'), where('ownerId','==','owner')));
@@ -55,7 +55,10 @@ const fs = require('fs');
   const otherRequests = () => getDocs(query(collection(other,'viewing_requests'), where('ownerId','==','owner')));
   const allRequests = () => getDocs(collection(consumer,'viewing_requests'));
   await assertSucceeds(ownerRequests());
-  await assertSucceeds(ownRequests());
+  // The tenant who sent a request cannot read it back: it holds the owner's
+  // own contact details once the owner's app stamps them.
+  await assertFails(ownRequests());
+  await assertFails(getDoc(doc(consumer,'viewing_requests/valid')));
   await assertFails(otherRequests());
   await assertFails(allRequests());
   await assertFails(getDocs(query(collection(guest,'viewing_requests'), where('ownerId','==','owner'))));
@@ -66,18 +69,20 @@ const fs = require('fs');
   await assertFails(updateDoc(doc(consumer,'viewing_requests/valid'),{seenAt:serverTimestamp()}));
   await assertFails(updateDoc(doc(other,'viewing_requests/valid'),{seenAt:serverTimestamp()}));
   await assertFails(deleteDoc(doc(owner,'viewing_requests/valid')));
-  // Owner contact: the owner publishes name and phone, signed-in users read one.
-  const contact = {name:'Owner Name', phone:'01012345678', updatedAt:serverTimestamp()};
-  await assertSucceeds(setDoc(doc(owner,'owner_contacts/owner'),contact));
-  await assertSucceeds(getDoc(doc(consumer,'owner_contacts/owner')));
-  await assertFails(getDoc(doc(guest,'owner_contacts/owner')));
+  // Owner contact lives on the request, written by the owner's own app.
+  const ownerContact = {ownerName:'Owner Name', ownerPhone:'01012345678'};
+  await assertSucceeds(updateDoc(doc(owner,'viewing_requests/valid'),ownerContact));
+  await assertFails(updateDoc(doc(owner,'viewing_requests/valid'),{ownerName:'X',ownerPhone:'123'}));
+  await assertFails(updateDoc(doc(owner,'viewing_requests/valid'),{...ownerContact,ownerPhone:'0101234567'}));
+  await assertFails(updateDoc(doc(owner,'viewing_requests/valid'),{...ownerContact,status:'accepted'}));
+  await assertFails(updateDoc(doc(consumer,'viewing_requests/valid'),ownerContact));
+  await assertFails(updateDoc(doc(other,'viewing_requests/valid'),ownerContact));
+  // A tenant cannot put an owner contact on the request it creates.
+  await assertFails(setDoc(doc(consumer,'viewing_requests/with-contact'),{...viewing('consumer'),...ownerContact}));
+  // No owner contact is readable by a consumer anywhere.
+  await assertFails(getDoc(doc(consumer,'owner_contacts/owner')));
+  await assertFails(getDoc(doc(consumer,'users/owner')));
   await assertFails(getDocs(collection(consumer,'owner_contacts')));
-  await assertFails(setDoc(doc(consumer,'owner_contacts/consumer'),contact));
-  await assertFails(setDoc(doc(owner,'owner_contacts/other'),contact));
-  await assertFails(setDoc(doc(owner,'owner_contacts/owner'),{...contact,phone:'123'}));
-  await assertFails(setDoc(doc(owner,'owner_contacts/owner'),{...contact,role:'owner'}));
-  await assertFails(updateDoc(doc(owner,'owner_contacts/owner'),{name:'Other'}));
-  await assertFails(deleteDoc(doc(owner,'owner_contacts/owner')));
   await assertFails(setDoc(doc(owner,'viewing_requests/owner'),viewing('owner')));
   await assertFails(setDoc(doc(untyped,'viewing_requests/untyped'),viewing('untyped')));
   await assertFails(updateDoc(doc(consumer,'properties/valid'),{lastConfirmedAt:serverTimestamp()}));
