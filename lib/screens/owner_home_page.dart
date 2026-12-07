@@ -1,12 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/property.dart';
 import '../widgets/account_sheet.dart';
 import '../widgets/app_header.dart';
-import '../services/demo_properties.dart';
 import '../services/viewing_requests_service.dart';
 import 'add_property_page.dart';
 import 'my_properties_page.dart';
@@ -107,55 +105,6 @@ class _OwnerHomePageState extends State<OwnerHomePage> {
     }
   }
 
-  Future<void> showDebugMenu(String action) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          action == 'create'
-              ? 'إضافة أو تجديد 8 عقارات وهمية؟'
-              : 'حذف عقاراتك التجريبية؟',
-        ),
-        content: const Text(
-          'للاختبار فقط. لا يتم تغيير العقارات الحقيقية. طلبات المعاينة التجريبية تبقى كسجل اختبار.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('تأكيد'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    try {
-      if (action == 'create') {
-        await DemoProperties.create();
-      } else {
-        await DemoProperties.remove();
-      }
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم تحديث العقارات التجريبية فقط')),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'تعذر تحديث التجربة. تأكد من قواعد Firestore والاتصال',
-            ),
-          ),
-        );
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<int>(
@@ -172,27 +121,12 @@ class _OwnerHomePageState extends State<OwnerHomePage> {
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                   child: AppHeader(
                     title: 'عقاراتي',
-                    subtitle: 'عقاراتك وطلبات المعاينة',
+                    subtitle: 'عقاراتك وطلباتك',
                     actions: [
                       OwnerRequestsButton(
                         count: newCount,
                         onPressed: openRequests,
                       ),
-                      if (kDebugMode)
-                        PopupMenuButton<String>(
-                          tooltip: 'بيانات تجريبية',
-                          onSelected: showDebugMenu,
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(
-                              value: 'create',
-                              child: Text('إضافة عقارات تجريبية'),
-                            ),
-                            PopupMenuItem(
-                              value: 'remove',
-                              child: Text('حذف عقاراتي التجريبية'),
-                            ),
-                          ],
-                        ),
                       IconButton(
                         tooltip: 'حسابي',
                         onPressed: openAccount,
