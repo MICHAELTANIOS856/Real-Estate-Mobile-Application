@@ -197,23 +197,27 @@ class PropertyCard extends StatelessWidget {
                     style: const TextStyle(fontSize: 12, color: Colors.black54),
                   ),
                   const SizedBox(height: 14),
-                  Row(
+                  // Wraps instead of overflowing: a long price and three
+                  // specs can share the row, or take a second line when the
+                  // screen is narrow.
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
                     children: [
                       _PropertyFeature(
                         icon: Icons.king_bed_outlined,
                         label: '${property.bedrooms}',
                       ),
-                      const SizedBox(width: 14),
                       _PropertyFeature(
                         icon: Icons.bathtub_outlined,
                         label: '${property.bathrooms}',
                       ),
-                      const SizedBox(width: 14),
                       _PropertyFeature(
                         icon: Icons.square_foot,
                         label: '${property.area} م²',
                       ),
-                      const Spacer(),
                       Text(
                         '${formatPrice(property.price)} ج.م'
                         '${isForRent ? ' / شهر' : ''}',
