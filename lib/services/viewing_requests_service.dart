@@ -37,6 +37,38 @@ class ViewingRequestsService {
         return requests.where((request) => request.isNew).length;
       });
 
+  /// Copies the owner's name and phone onto his requests.
+  ///
+  /// The owner's own app is the only place those values exist: the tenant's
+  /// request is created without them, so an owner's phone never has to be
+  /// readable by a consumer. Runs whenever the owner opens his requests.
+  static Future<int> stampOwnerContact(String ownerId) async {
+    final profile = await _firestore.collection('users').doc(ownerId).get();
+    final data = profile.data() ?? const <String, dynamic>{};
+    final name = (data['name'] as String?)?.trim() ?? '';
+    final phone = (data['phone'] as String?)?.trim() ?? '';
+    if (name.isEmpty || phone.isEmpty) return 0;
+    final snapshot = await _firestore
+        .collection(collectionName)
+        .where('ownerId', isEqualTo: ownerId)
+        .get();
+    final pending = snapshot.docs
+        .where((doc) {
+          final request = doc.data();
+          return request['ownerName'] != name || request['ownerPhone'] != phone;
+        })
+        .map((doc) => doc.reference)
+        .toList();
+    for (var start = 0; start < pending.length; start += 10) {
+      final batch = _firestore.batch();
+      for (final ref in pending.skip(start).take(10)) {
+        batch.update(ref, {'ownerName': name, 'ownerPhone': phone});
+      }
+      await batch.commit();
+    }
+    return pending.length;
+  }
+
   /// Marks requests as seen. The rules only let the owner set `seenAt`.
   static Future<void> markSeen(Iterable<String> ids) async {
     final pending = ids.toList();
