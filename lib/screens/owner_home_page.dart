@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/property.dart';
+import '../widgets/app_header.dart';
 import '../services/demo_properties.dart';
 import '../services/viewing_requests_service.dart';
 import 'add_property_page.dart';
@@ -143,51 +144,69 @@ class _OwnerHomePageState extends State<OwnerHomePage> {
       builder: (context, snapshot) {
         final newCount = snapshot.data ?? 0;
         return Scaffold(
-          appBar: AppBar(
-            title: const Text('عقاراتي'),
-            actions: [
-              OwnerRequestsButton(count: newCount, onPressed: openRequests),
-              if (kDebugMode)
-                PopupMenuButton<String>(
-                  tooltip: 'بيانات تجريبية',
-                  onSelected: showDebugMenu,
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'create',
-                      child: Text('إضافة عقارات تجريبية'),
-                    ),
-                    PopupMenuItem(
-                      value: 'remove',
-                      child: Text('حذف عقاراتي التجريبية'),
-                    ),
-                  ],
+          backgroundColor: const Color(0xFFF6F4EF),
+          body: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                  child: AppHeader(
+                    title: 'عقاراتي',
+                    subtitle: 'عقاراتك المنشورة والطلبات عليها',
+                    actions: [
+                      OwnerRequestsButton(
+                        count: newCount,
+                        onPressed: openRequests,
+                      ),
+                      if (kDebugMode)
+                        PopupMenuButton<String>(
+                          tooltip: 'بيانات تجريبية',
+                          onSelected: showDebugMenu,
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: 'create',
+                              child: Text('إضافة عقارات تجريبية'),
+                            ),
+                            PopupMenuItem(
+                              value: 'remove',
+                              child: Text('حذف عقاراتي التجريبية'),
+                            ),
+                          ],
+                        ),
+                      IconButton(
+                        tooltip: 'تسجيل الخروج',
+                        icon: const Icon(
+                          Icons.logout_rounded,
+                          color: Color(0xFF174C3C),
+                          size: 24,
+                        ),
+                        onPressed:
+                            widget.onSignOut ??
+                            () async {
+                              await FirebaseAuth.instance.signOut();
+                            },
+                      ),
+                    ],
+                  ),
                 ),
-              IconButton(
-                tooltip: 'تسجيل الخروج',
-                icon: const Icon(Icons.logout),
-                onPressed:
-                    widget.onSignOut ??
-                    () async {
-                      await FirebaseAuth.instance.signOut();
-                    },
-              ),
-            ],
-          ),
-          body: Column(
-            children: [
-              if (newCount > 0)
-                OwnerRequestsBanner(count: newCount, onTap: openRequests),
-              Expanded(
-                child: OwnerPropertiesList(
-                  ownerId: widget.ownerId,
-                  stream: widget.stream,
+                if (newCount > 0)
+                  OwnerRequestsBanner(count: newCount, onTap: openRequests),
+                Expanded(
+                  child: OwnerPropertiesList(
+                    ownerId: widget.ownerId,
+                    stream: widget.stream,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           floatingActionButton: FloatingActionButton.extended(
             backgroundColor: const Color(0xFF174C3C),
             foregroundColor: Colors.white,
+            elevation: 3,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
             icon: const Icon(Icons.add_home_work_outlined),
             label: const Text('أضف عقارك'),
             onPressed: widget.onAdd ?? openAddProperty,
