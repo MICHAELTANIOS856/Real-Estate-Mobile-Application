@@ -377,21 +377,6 @@ class _RequestCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           _InfoRow(icon: Icons.home_work_outlined, text: request.propertyTitle),
-          if (request.ownerName.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            _InfoRow(
-              icon: Icons.person_pin_outlined,
-              text: 'صاحب العقار: ${request.ownerName}',
-            ),
-          ],
-          if (request.ownerPhone.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            _InfoRow(
-              icon: Icons.call_outlined,
-              text: request.ownerPhone,
-              textDirection: TextDirection.ltr,
-            ),
-          ],
           const SizedBox(height: 8),
           _InfoRow(
             icon: Icons.calendar_month_outlined,
