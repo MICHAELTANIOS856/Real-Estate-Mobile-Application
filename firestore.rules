@@ -82,29 +82,23 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)).data.lastConfirmedAt + duration.value(7, 'd') > request.time
             && request.resource.data.ownerId == get(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)).data.ownerId)
         );
-      allow read: if signedIn()
-        && (request.auth.uid == resource.data.userId || request.auth.uid == resource.data.ownerId);
-      // The owner can only mark a request as seen; nothing else may change.
+      // Only the owner reads a request. The tenant who created it never needs
+      // it back, and the document now carries the owner's own contact.
+      allow read: if signedIn() && request.auth.uid == resource.data.ownerId;
+      // The owner may mark a request as seen and stamp his own name and phone
+      // on it; nothing else may change.
       allow update: if signedIn()
         && request.auth.uid == resource.data.ownerId
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenAt'])
-        && request.resource.data.seenAt is timestamp;
-      allow delete: if false;
-    }
-    // Owners publish the name and phone tenants should call. The profile in
-    // users stays private; this holds only those two fields, one lookup at a
-    // time for signed-in users, and no listing of all contacts.
-    match /owner_contacts/{uid} {
-      allow get: if signedIn();
-      allow create, update: if signedIn() && request.auth.uid == uid
-        && get(/databases/$(database)/documents/users/$(uid)).data.role == 'owner'
-        && request.resource.data.keys().hasOnly(['name', 'phone', 'updatedAt'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 100
-        && request.resource.data.phone is string
-        && request.resource.data.phone.matches('^01[0125][0-9]{8}$')
-        && request.resource.data.updatedAt == request.time;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenAt', 'ownerName', 'ownerPhone'])
+        && (!('seenAt' in request.resource.data) || request.resource.data.seenAt is timestamp)
+        && (
+          (!('ownerName' in request.resource.data) && !('ownerPhone' in request.resource.data))
+          || (request.resource.data.ownerName is string
+            && request.resource.data.ownerName.size() > 0
+            && request.resource.data.ownerName.size() <= 100
+            && request.resource.data.ownerPhone is string
+            && request.resource.data.ownerPhone.matches('^01[0125][0-9]{8}$'))
+        );
       allow delete: if false;
     }
   }
