@@ -9,6 +9,7 @@ import 'package:image/image.dart' as img;
 import 'package:real_estate_app/models/property.dart';
 import 'package:real_estate_app/services/property_photos.dart';
 import 'package:real_estate_app/widgets/property_image.dart';
+import 'package:real_estate_app/widgets/upload_progress.dart';
 
 void main() {
   test(
@@ -26,8 +27,9 @@ void main() {
       final bytes = PropertyPhotos.compressSync(img.encodePng(input));
       expect(bytes.length, lessThanOrEqualTo(PropertyPhotos.maxBytes));
       final output = img.decodeJpg(bytes)!;
-      expect(output.width, lessThanOrEqualTo(960));
-      expect(output.height, lessThanOrEqualTo(960));
+      expect(output.width, lessThanOrEqualTo(PropertyPhotos.maxDimension));
+      expect(output.height, lessThanOrEqualTo(PropertyPhotos.maxDimension));
+      expect(PropertyPhotos.maxDimension, 720);
       expect(output.width / output.height, closeTo(1700 / 1100, 0.01));
     },
   );
@@ -45,6 +47,52 @@ void main() {
         Uint8List(PropertyPhotos.maxInputBytes + 1),
       ),
       throwsFormatException,
+    );
+  });
+  test('a bad photo is skipped and the rest are kept', () async {
+    final good = img.encodePng(img.Image(width: 300, height: 200));
+    final progress = <int>[];
+    final batch = await PropertyPhotos.prepareAll([
+      good,
+      Uint8List.fromList([1, 2, 3]),
+      good,
+    ], onProgress: (done, total) => progress.add(done));
+    expect(batch.results, hasLength(3));
+    expect(batch.photos, hasLength(2));
+    expect(batch.skipped, 1);
+    expect(batch.results[1].ok, isFalse);
+    expect(batch.results[1].index, 1);
+    expect(batch.results[2].ok, isTrue);
+    expect(batch.firstError, isNotNull);
+    expect(progress, [1, 2, 3]);
+  });
+  test('four photos plus fields stay far below the 1 MiB document limit', () {
+    const fieldsBudget = 16 * 1024;
+    expect(
+      PropertyPhotos.maxCount * PropertyPhotos.maxBytes + fieldsBudget,
+      lessThan(1024 * 1024),
+    );
+    // Each photo also has to pass the Firestore rules cap of 120 KiB.
+    expect(PropertyPhotos.maxBytes, lessThan(122880));
+  });
+  testWidgets('upload progress shows a real percentage', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: UploadProgressCard(
+            label: 'جاري تجهيز الصور 2/4',
+            fraction: 0.4,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('جاري تجهيز الصور 2/4'), findsOneWidget);
+    expect(find.text('40%'), findsOneWidget);
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value,
+      0.4,
     );
   });
   test('count and byte caps hold below half the document limit', () {
