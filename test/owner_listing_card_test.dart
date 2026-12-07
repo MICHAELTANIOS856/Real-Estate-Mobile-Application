@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:real_estate_app/models/property.dart';
 import 'package:real_estate_app/screens/owner_home_page.dart';
 import 'package:real_estate_app/widgets/app_header.dart';
 import 'package:real_estate_app/widgets/property_card.dart';
@@ -75,6 +76,45 @@ void main() {
     expect(signedOut, isTrue);
     expect(find.text('تسجيل الخروج'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the card fits a large price and three specs at phone width', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final sample = listing();
+    final big = Property(
+      id: 'big',
+      title: sample.title,
+      type: sample.type,
+      location: sample.location,
+      governorate: sample.governorate,
+      mode: ListingMode.rent,
+      price: 10000000,
+      bedrooms: 12,
+      bathrooms: 15,
+      area: 1500,
+      imageUrl: '',
+      lastConfirmed: '',
+      ownerId: 'owner',
+      createdAt: DateTime(2026, 11, 1),
+      lastConfirmedAt: DateTime.now(),
+      expiresAt: DateTime.now().add(const Duration(days: 7)),
+    );
+    await tester.pumpWidget(
+      host(
+        Scaffold(
+          body: SingleChildScrollView(child: PropertyCard(property: big)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('10,000,000 ج.م / شهر'), findsOneWidget);
+    expect(find.text('1500 م²'), findsOneWidget);
+    expect(find.text('15'), findsOneWidget);
   });
 
   testWidgets('the card hides the favourite button for the owner', (
