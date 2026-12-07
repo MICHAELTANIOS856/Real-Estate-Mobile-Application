@@ -18,6 +18,14 @@ class AppHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // One fixed height on both sides, whatever the text length.
+    return SizedBox(
+      height: 56,
+      child: _row(context),
+    );
+  }
+
+  Widget _row(BuildContext context) {
     return Row(
       children: [
         Container(
@@ -40,6 +48,8 @@ class AppHeader extends StatelessWidget {
             children: [
               Text(
                 title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 21,
                   fontWeight: FontWeight.bold,
@@ -49,6 +59,8 @@ class AppHeader extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 12, color: Colors.black54),
               ),
             ],
