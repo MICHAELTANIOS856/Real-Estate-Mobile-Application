@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:real_estate_app/models/viewing_request.dart';
 import 'package:real_estate_app/screens/owner_home_page.dart';
 import 'package:real_estate_app/screens/owner_viewing_requests_page.dart';
-import 'package:real_estate_app/services/owner_contacts.dart';
-import 'package:real_estate_app/widgets/owner_contact_card.dart';
+import 'package:real_estate_app/screens/property_details_page.dart';
+import 'package:real_estate_app/services/sample_listings.dart';
 
 import 'renewal_test.dart' show listing;
 
@@ -20,6 +20,8 @@ ViewingRequest request({
   String phone = '01012345678',
   String title = 'شقة في التجمع',
   bool seen = false,
+  String ownerName = '',
+  String ownerPhone = '',
   DateTime? createdAt,
 }) => ViewingRequest(
   id: id,
@@ -34,11 +36,11 @@ ViewingRequest request({
   status: 'pending',
   userId: 'tenant',
   ownerId: 'owner',
+  ownerName: ownerName,
+  ownerPhone: ownerPhone,
   createdAt: createdAt ?? DateTime(2026, 12, 7, 12),
   seenAt: seen ? DateTime(2026, 12, 7, 13) : null,
 );
-
-Future<OwnerContact?> _neverCalled(String ownerId) async => null;
 
 void main() {
   test('request parsing keeps tenant, listing and seen state', () {
@@ -61,6 +63,30 @@ void main() {
     expect(parsed.isNew, isTrue);
     expect(parsed.requestedLabel, '10:00 AM');
     expect(parsed.isSampleRequest, isFalse);
+  });
+  test('the stored request carries the owner name and phone', () {
+    final parsed = ViewingRequest.fromData('abc', {
+      'customerName': 'محمد',
+      'customerPhone': '01012345678',
+      'propertyId': 'p1',
+      'propertyTitle': 'شقة',
+      'requestedTime': '10:00 AM',
+      'status': 'pending',
+      'userId': 'tenant',
+      'ownerId': 'owner',
+      'ownerName': ' أحمد صاحب العقار ',
+      'ownerPhone': '01234567890',
+    });
+    expect(parsed.ownerName, 'أحمد صاحب العقار');
+    expect(parsed.ownerPhone, '01234567890');
+  });
+  test('requests created by a tenant start with no owner contact', () {
+    final parsed = ViewingRequest.fromData('abc', {
+      'propertyId': 'p1',
+      'ownerId': 'owner',
+    });
+    expect(parsed.ownerName, isEmpty);
+    expect(parsed.ownerPhone, isEmpty);
   });
   test('sample requests are recognised and never carry an owner', () {
     final parsed = ViewingRequest.fromData('s1', {
@@ -158,48 +184,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('tenant sees the owner name and phone', (tester) async {
+  testWidgets('owner requests screen shows the stored owner contact', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       host(
-        Scaffold(
-          body: OwnerContactCard(
-            ownerId: 'owner',
-            fetch: (_) async => const OwnerContact(
-              name: 'أحمد صاحب العقار',
-              phone: '01234567890',
+        OwnerViewingRequestsPage(
+          ownerId: 'owner',
+          stream: Stream.value([
+            request(
+              id: 'r1',
+              ownerName: 'أحمد صاحب العقار',
+              ownerPhone: '01234567890',
             ),
-          ),
+          ]),
+          markSeen: (ids) async {},
+          now: DateTime.now(),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('للتواصل مع صاحب العقار'), findsOneWidget);
-    expect(find.text('أحمد صاحب العقار'), findsOneWidget);
+    expect(find.text('صاحب العقار: أحمد صاحب العقار'), findsOneWidget);
     expect(find.text('01234567890'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('sample listings show no owner contact block', (tester) async {
+  testWidgets('consumer property page shows no owner contact at all', (
+    tester,
+  ) async {
     await tester.pumpWidget(
-      host(
-        const Scaffold(
-          body: OwnerContactCard(ownerId: null, fetch: _neverCalled),
-        ),
-      ),
+      host(PropertyDetailsPage(property: SampleListings.all.first)),
     );
     await tester.pumpAndSettle();
     expect(find.text('للتواصل مع صاحب العقار'), findsNothing);
     expect(find.textContaining('مفيش بيانات تواصل'), findsNothing);
-  });
-
-  testWidgets('missing owner contact shows a neutral note', (tester) async {
-    await tester.pumpWidget(
-      host(
-        Scaffold(
-          body: OwnerContactCard(ownerId: 'owner', fetch: (_) async => null),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.textContaining('لسه مفيش بيانات تواصل'), findsOneWidget);
+    expect(find.textContaining('لسه مفيش بيانات تواصل'), findsNothing);
+    expect(find.text('01234567890'), findsNothing);
+    expect(find.byIcon(Icons.call_outlined), findsNothing);
   });
 }
