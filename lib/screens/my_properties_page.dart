@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/property.dart';
-import '../services/owner_contacts.dart';
 import '../services/properties_service.dart';
 import 'property_details_page.dart';
 
@@ -26,8 +25,6 @@ class _OwnerPropertiesState extends State<OwnerPropertiesList> {
     });
     properties =
         widget.stream ?? PropertiesService.watchOwnerProperties(widget.ownerId);
-    // Publish the owner's name and phone once so tenants can reach them.
-    OwnerContacts.syncOwnContact();
   }
 
   @override
