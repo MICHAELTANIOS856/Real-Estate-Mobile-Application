@@ -1,5 +1,5 @@
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, setDoc, getDoc, serverTimestamp, Bytes, updateDoc, deleteDoc } = require('firebase/firestore');
+const { doc, setDoc, getDoc, getDocs, query, where, collection, serverTimestamp, Bytes, updateDoc, deleteDoc } = require('firebase/firestore');
 const fs = require('fs');
 (async () => {
  const env = await initializeTestEnvironment({projectId: 'demo-real-estate', firestore: {host:'127.0.0.1', port:8787, rules:fs.readFileSync(require('path').join(__dirname,'../../firestore.rules'),'utf8')}});
@@ -49,6 +49,35 @@ const fs = require('fs');
   await assertFails(setDoc(doc(consumer,'viewing_requests/real-marked'),{...viewing('consumer'),isSample:true}));
   await assertSucceeds(getDoc(doc(consumer,'viewing_requests/sample-ok')));
   await assertFails(getDoc(doc(other,'viewing_requests/sample-ok')));
+  // Owner sees the requests on their own listings; nobody else does.
+  const ownerRequests = () => getDocs(query(collection(owner,'viewing_requests'), where('ownerId','==','owner')));
+  const ownRequests = () => getDocs(query(collection(consumer,'viewing_requests'), where('userId','==','consumer')));
+  const otherRequests = () => getDocs(query(collection(other,'viewing_requests'), where('ownerId','==','owner')));
+  const allRequests = () => getDocs(collection(consumer,'viewing_requests'));
+  await assertSucceeds(ownerRequests());
+  await assertSucceeds(ownRequests());
+  await assertFails(otherRequests());
+  await assertFails(allRequests());
+  await assertFails(getDocs(query(collection(guest,'viewing_requests'), where('ownerId','==','owner'))));
+  // Only the owner can mark a request as seen, and only that field.
+  await assertSucceeds(updateDoc(doc(owner,'viewing_requests/valid'),{seenAt:serverTimestamp()}));
+  await assertFails(updateDoc(doc(owner,'viewing_requests/valid'),{status:'accepted'}));
+  await assertFails(updateDoc(doc(owner,'viewing_requests/valid'),{seenAt:serverTimestamp(),status:'accepted'}));
+  await assertFails(updateDoc(doc(consumer,'viewing_requests/valid'),{seenAt:serverTimestamp()}));
+  await assertFails(updateDoc(doc(other,'viewing_requests/valid'),{seenAt:serverTimestamp()}));
+  await assertFails(deleteDoc(doc(owner,'viewing_requests/valid')));
+  // Owner contact: the owner publishes name and phone, signed-in users read one.
+  const contact = {name:'Owner Name', phone:'01012345678', updatedAt:serverTimestamp()};
+  await assertSucceeds(setDoc(doc(owner,'owner_contacts/owner'),contact));
+  await assertSucceeds(getDoc(doc(consumer,'owner_contacts/owner')));
+  await assertFails(getDoc(doc(guest,'owner_contacts/owner')));
+  await assertFails(getDocs(collection(consumer,'owner_contacts')));
+  await assertFails(setDoc(doc(consumer,'owner_contacts/consumer'),contact));
+  await assertFails(setDoc(doc(owner,'owner_contacts/other'),contact));
+  await assertFails(setDoc(doc(owner,'owner_contacts/owner'),{...contact,phone:'123'}));
+  await assertFails(setDoc(doc(owner,'owner_contacts/owner'),{...contact,role:'owner'}));
+  await assertFails(updateDoc(doc(owner,'owner_contacts/owner'),{name:'Other'}));
+  await assertFails(deleteDoc(doc(owner,'owner_contacts/owner')));
   await assertFails(setDoc(doc(owner,'viewing_requests/owner'),viewing('owner')));
   await assertFails(setDoc(doc(untyped,'viewing_requests/untyped'),viewing('untyped')));
   await assertFails(updateDoc(doc(consumer,'properties/valid'),{lastConfirmedAt:serverTimestamp()}));
@@ -58,6 +87,6 @@ const fs = require('fs');
   await assertFails(deleteDoc(doc(owner,'properties/valid')));
   await assertFails(updateDoc(doc(owner,'properties/valid'),{isDemo:true}));
   await assertSucceeds(deleteDoc(doc(owner,'properties/demo')));
-  console.log('44 Firestore rules assertions passed');
+  console.log('64 Firestore rules assertions passed');
  } finally { await env.cleanup(); }
 })().catch(e => {console.error(e);process.exit(1)});
